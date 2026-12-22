@@ -6,7 +6,7 @@
 
 A Unity Package Manager plugin that lets Unity 2022.3 Editor import `MSKCESO1` standalone Unity objects produced by [MeidoSerialization](https://github.com/MeidoPromotionAssociation/MeidoSerialization).
 
-[What is an MSKCESO1 file?](https://github.com/MeidoPromotionAssociation/MeidoSerialization/blob/main/docs/native-unity-object.md#english)
+[What is an .mskces / MSKCESO1 file?](https://github.com/MeidoPromotionAssociation/MeidoSerialization/blob/main/docs/native-unity-object.md#english)
 
 ### Requirements
 
@@ -96,7 +96,7 @@ BuildPipeline.BuildAssetBundles(
 
 它让 Unity 2022.3 Editor 能够导入 [MeidoSerialization](https://github.com/MeidoPromotionAssociation/MeidoSerialization) 生成的 `MSKCESO1` 独立 Unity 对象。
 
-[MSKCESO1 文件是什么](https://github.com/MeidoPromotionAssociation/MeidoSerialization/blob/main/docs/native-unity-object.md#简体中文)
+[.mskces / MSKCESO1 文件是什么](https://github.com/MeidoPromotionAssociation/MeidoSerialization/blob/main/docs/native-unity-object.md#简体中文)
 
 ### 环境要求
 
@@ -106,7 +106,7 @@ BuildPipeline.BuildAssetBundles(
 
 #### Package Manager 从磁盘安装
 
-从 [Release](https://github.com/MeidoPromotionAssociation/MSKCES-for-Unity/releases) 中下载本仓库代码，在 Unity 项目中打开 `Window -> Package Manager`，点击左上角 `+`，选择 `Add package from disk...`，然后选择本仓库目录中的 `package.json`。
+从 [Release](https://github.com/MeidoPromotionAssociation/MSKCES-for-Unity/releases) 下载本仓库代码，在 Unity 项目中打开 `Window -> Package Manager`，点击左上角 `+`，选择 `Add package from disk...`，然后选择本仓库目录中的 `package.json`。
 
 #### Package Manager 使用 Git 安装
 
