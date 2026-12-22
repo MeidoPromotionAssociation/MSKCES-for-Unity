@@ -1,0 +1,18 @@
+{
+  "name": "MSKCESSupport.Editor",
+  "rootNamespace": "MSKCESSupport.Editor",
+  "references": [
+    "MSKCESSupport"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
