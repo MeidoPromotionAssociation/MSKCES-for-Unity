@@ -16,7 +16,9 @@ A Unity Package Manager plugin that lets Unity 2022.3 Editor import `MSKCESO1` s
 
 #### Install from disk
 
-Download this repository from [Releases](https://github.com/MeidoPromotionAssociation/MSKCES-for-Unity/releases). In your Unity project, open `Window -> Package Manager`, click `+` in the top-left corner, choose `Add package from disk...`, and select `package.json` in the downloaded repository folder.
+Download `MSKCES-for-Unity-version.tar.gz` from [Releases](https://github.com/MeidoPromotionAssociation/MSKCES-for-Unity/releases). 
+
+In your Unity project, open `Window -> Package Manager`, click `+` in the top-left corner, choose `Add package from traball...`
 
 #### Install from Git URL
 
@@ -26,25 +28,11 @@ In `Window -> Package Manager`, choose `Add package from git URL...` and enter t
 https://github.com/MeidoPromotionAssociation/MSKCES-for-Unity.git
 ```
 
-#### Install from a local path
-
-You can also add a local path to the host project's `Packages/manifest.json`:
-
-```json
-{
-  "dependencies": {
-    "github.meidopromotionassociation.mskcessupport": "file:../../MSKCES-for-Unity"
-  }
-}
-```
-
-After installation the package consists of two folders, `Runtime` and `Editor`. You do not need to open this repository as a Unity project.
-
 ### Importing files
 
 Place a `.mskces` file in the host project's `Assets` folder and Unity invokes the importer automatically. The file must use the `.mskces` extension.
 
-The importer can instantiate the following Unity object types (ClassID in parentheses): `Material` (21), `Texture2D` (28), `Mesh` (43), `Shader` (48), `AnimationClip` (74), `AudioClip` (83), `Cubemap` (89), `Font` (128), `Sprite` (213), and `SpriteAtlas` (687078895). Verified with real files: `Texture2D`, `Sprite`, `Mesh`, `Material`, `Shader`, `AnimationClip`, `AudioClip`, and `Cubemap`.
+The importer can instantiate the following Unity object types (ClassID in parentheses): `Material` (21), `Texture2D` (28), `Mesh` (43), `Shader` (48), `AnimationClip` (74), `AudioClip` (83), `Cubemap` (89), `Font` (128), `Sprite` (213).
 
 Objects with a ClassID that Unity cannot instantiate are imported as `MskcesOpaqueObject`, which stores the ClassID, type name, and the complete original MSKCESO1 bytes. Unity cannot use such an object directly; the stored bytes are meant for packing back with MeidoSerialization.
 
@@ -106,7 +94,9 @@ BuildPipeline.BuildAssetBundles(
 
 #### Package Manager 从磁盘安装
 
-从 [Release](https://github.com/MeidoPromotionAssociation/MSKCES-for-Unity/releases) 下载本仓库代码，在 Unity 项目中打开 `Window -> Package Manager`，点击左上角 `+`，选择 `Add package from disk...`，然后选择本仓库目录中的 `package.json`。
+从 [Releases](https://github.com/MeidoPromotionAssociation/MSKCES-for-Unity/releases) 页面下载 `MSKCES-for-Unity-version.tar.gz`。
+
+在您的 Unity 项目中，打开 `Window -> Package Manager`，点击左上角的 `+` 号，然后选择 `Add package from tarball...`。
 
 #### Package Manager 使用 Git 安装
 
@@ -116,25 +106,11 @@ BuildPipeline.BuildAssetBundles(
 https://github.com/MeidoPromotionAssociation/MSKCES-for-Unity.git
 ```
 
-#### 使用本地路径安装
-
-也可以在宿主项目的 `Packages/manifest.json` 中加入本地路径
-
-```json
-{
-  "dependencies": {
-    "github.meidopromotionassociation.mskcessupport": "file:../../MSKCES-for-Unity"
-  }
-}
-```
-
-安装后，插件由 `Runtime` 和 `Editor` 两个目录组成，不需要打开本仓库作为 Unity 项目。
-
 ### 导入文件
 
 把 `.mskces` 文件放入宿主项目的 `Assets` 目录，Unity 会自动调用导入器。（必须带 `.mskces` 后缀）
 
-导入器可以实例化的 Unity 对象类型（括号内为 ClassID）：`Material` (21)、`Texture2D` (28)、`Mesh` (43)、`Shader` (48)、`AnimationClip` (74)、`AudioClip` (83)、`Cubemap` (89)、`Font` (128)、`Sprite` (213) 和 `SpriteAtlas` (687078895)。已用真实文件验证的类型包括 `Texture2D`、`Sprite`、`Mesh`、`Material`、`Shader`、`AnimationClip`、`AudioClip` 和 `Cubemap`。
+导入器可以实例化的 Unity 对象类型（括号内为 ClassID）：`Material` (21)、`Texture2D` (28)、`Mesh` (43)、`Shader` (48)、`AnimationClip` (74)、`AudioClip` (83)、`Cubemap` (89)、`Font` (128)、`Sprite` (213) 和 `SpriteAtlas` (687078895)。
 
 Unity 暂时无法实例化的 ClassID 会导入为 `MskcesOpaqueObject`，其中保存 ClassID、类型名和完整 MSKCESO1 字节。（意思就是 Unity 识别不了，你导进去了也没用，只能用 MeidoSerialization 打包回去）
 
