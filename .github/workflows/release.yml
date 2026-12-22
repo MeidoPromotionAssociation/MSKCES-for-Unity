@@ -1,0 +1,89 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version and tag
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="$(jq -r '.version // empty' package.json)"
+          if [ -z "$VERSION" ]; then
+            echo "::error::package.json does not contain a version field"
+            exit 1
+          fi
+          if [ "$EVENT_NAME" = "push" ]; then
+            TAG="$REF_NAME"
+            if [ "$TAG" != "v$VERSION" ]; then
+              echo "::error::Tag $TAG does not match package.json version $VERSION (expected v$VERSION)"
+              exit 1
+            fi
+          else
+            TAG="v$VERSION"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if [[ "$VERSION" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Version: $VERSION"
+          echo "Tag: $TAG"
+
+      - name: Package tar.gz
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          NAME="MSKCES-for-Unity-${VERSION}"
+          mkdir -p dist
+          STAGE="$(mktemp -d)"
+          mkdir -p "$STAGE/$NAME"
+          git archive HEAD | tar -x -C "$STAGE/$NAME"
+          rm -rf "$STAGE/$NAME/.github" "$STAGE/$NAME/.gitignore"
+          if [ ! -f "$STAGE/$NAME/package.json" ]; then
+            echo "::error::package.json missing from archive"
+            exit 1
+          fi
+          tar -czf "dist/${NAME}.tar.gz" -C "$STAGE" "$NAME"
+          echo "Package contents:"
+          tar -tzf "dist/${NAME}.tar.gz"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          ASSET="dist/MSKCES-for-Unity-${VERSION}.tar.gz"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET" --clobber
+          else
+            ARGS=(--target "$GITHUB_SHA" --title "$TAG" --generate-notes)
+            if [ "$PRERELEASE" = "true" ]; then
+              ARGS+=(--prerelease)
+            fi
+            gh release create "$TAG" "$ASSET" "${ARGS[@]}"
+          fi
+          echo "Release URL: $(gh release view "$TAG" --json url -q .url)"
