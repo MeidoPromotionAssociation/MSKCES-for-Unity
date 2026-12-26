@@ -30,7 +30,7 @@ https://github.com/MeidoPromotionAssociation/MSKCES-for-Unity.git
 
 ### Importing files
 
-Place a `.mskces` file in the host project's `Assets` folder and Unity invokes the importer automatically. The file must use the `.mskces` extension.
+Place a `.mskces` file in the host project's `Assets` folder and Unity invokes the importer automatically. The file must use the `.mskces` extension. Reserve the `TextAsset` folder for game files as described below.
 
 The importer can instantiate the following Unity object types (ClassID in parentheses): `Material` (21), `Texture2D` (28), `Mesh` (43), `Shader` (48), `AnimationClip` (74), `AudioClip` (83), `Cubemap` (89), `Font` (128), `Sprite` (213).
 
@@ -44,13 +44,34 @@ Game-native extensions such as `.tex`, `.mmesh`, `.anm`, `.partsatlas`, and `.pa
 
 To import a file that keeps a game-native extension, select it in the Project window and choose `Assets -> MeidoSerialization -> Import selected MSKCESO1 files`. For each selected file that starts with the `MSKCESO1` magic, the plugin creates a `<original file name>.mskces` copy in the same folder and imports the copy. The original file is left untouched.
 
-### Limitations
+### Game files stored as TextAsset
 
-Each `.mskces` file is imported as a single SerializedFile.
+Keep the original files from the unpacked `TextAsset` directory together in a folder named `TextAsset` under `Assets`. Select that folder, its parent, or individual files in it and choose **Assets → MeidoSerialization → Import game files as TextAssets**. The plugin reads the original files in place. It does not rename or duplicate their bytes. This applies to every file in that directory, including `.model`, `.menuassets`, `.materialassets`, `.pmatassets`, `.kcmenu`, `.kcmat`, `.kcmodel`, `.nei`, `.neimp`, `.undressdat`, `.undresspdat`, `.json`, `.glb`, files with other extensions, and files without an extension.
 
-If an object's PPtr points to another standalone object in the same directory, Unity does not resolve it to a reference to the other source file.
+Unity does not expose a wildcard `ScriptedImporter` and its default importer marks unknown-extension files as `DefaultAsset`, which AssetBundles reject. The menu therefore creates a tiny `.kceslink` importer entry under a sibling `MSKCESText` directory for each selected source. The entry points at the original file and keeps the full game filename as the `TextAsset.name`. The source remains the only copy of the payload. Links are recreated only when missing, and changes to the original file reimport the link through an asset dependency.
 
-Therefore a standalone imported `Sprite` may have no `Texture2D`, and a `Material` may fall back to `Hidden/InternalErrorShader`. The source file is not modified, and MeidoSerialization's directory repack workflow is unaffected.
+For a Unity AssetBundle, include the generated `MSKCESText/*.kceslink` entries and use the original filenames as load keys. Do not add the raw `TextAsset` files to `assetNames`. This builds a Unity bundle only. It does not generate a KCES catalog.
+
+~~~csharp
+var paths = MSKCESSupport.Editor.MskcesTextAssets.Prepare(new[] { "Assets/Parts" });
+var build = new AssetBundleBuild
+{
+    assetBundleName = "parts.aba",
+    assetNames = paths,
+    addressableNames = System.Array.ConvertAll(paths, p =>
+        System.IO.Path.GetFileNameWithoutExtension(p))
+};
+BuildPipeline.BuildAssetBundles(outputPath, new[] { build },
+    BuildAssetBundleOptions.None, BuildTarget.StandaloneWindows64);
+~~~
+
+### Object references
+
+Keep the type folders from one `unpackAba` output together under a common folder inside `Assets`. Import the referenced objects too. For example, keep `Sprite/icon.tex.mskces`, `SpriteAtlas/pack.partsatlas.mskces` and the corresponding `Texture2D/*.texture2d.mskces` under that folder. TextAsset references resolve through the generated `MSKCESText` entries, while standalone MSKCESO1 objects continue to use `.mskces` files.
+
+After Unity assigns the assets their GUIDs and local file IDs, the importer indexes canonical paths within each group and reimports referring assets. It rewrites only the temporary SerializedFile. For atlas sprites it also looks up the render data by key. The generated index lives in `Library/MskcesImporter`.
+
+Keep the original filenames and use separate roots for different bundles. Renaming a target changes its canonical PathID. The importer handles the two canonical built-in resource IDs (1 and 2). Missing, ambiguous or unsupported targets and other external references are left empty. Adding a missing target refreshes the index.
 
 ### AudioClip preview and AssetBundle
 
@@ -108,7 +129,7 @@ https://github.com/MeidoPromotionAssociation/MSKCES-for-Unity.git
 
 ### 导入文件
 
-把 `.mskces` 文件放入宿主项目的 `Assets` 目录，Unity 会自动调用导入器。（必须带 `.mskces` 后缀）
+把 `.mskces` 文件放入宿主项目的 `Assets` 目录，Unity 会自动调用导入器。文件名必须带 `.mskces` 后缀。`TextAsset` 目录专用于下文所述的游戏原始文件。
 
 导入器可以实例化的 Unity 对象类型（括号内为 ClassID）：`Material` (21)、`Texture2D` (28)、`Mesh` (43)、`Shader` (48)、`AnimationClip` (74)、`AudioClip` (83)、`Cubemap` (89)、`Font` (128)、`Sprite` (213) 和 `SpriteAtlas` (687078895)。
 
@@ -122,13 +143,34 @@ Unity 暂时无法实例化的 ClassID 会导入为 `MskcesOpaqueObject`，其�
 
 选中包含 `MSKCESO1` 魔数的文件，在宿主项目的菜单中选择 `Assets -> MeidoSerialization -> Import selected MSKCESO1 files`，插件会在同一目录下生成一个 `<原文件名>.mskces` 副本并导入，原文件保持不变。
 
-### 限制
+### 以 TextAsset 打包的游戏原始文件
 
-每个 `.mskces` 文件按单个 SerializedFile 导入。
+在 `Assets` 下保留解包得到的 `TextAsset` 目录。插件会直接读取目录中的原文件，不要求扩展名白名单，也不会把内容复制成 `.mskces` 或写入 `MSKCESO1`。因此 `.model`、`.menuassets`、`.materialassets`、`.pmatassets`、`.kcmenu`、`.kcmat`、`.kcmodel` 只是常见例子，`.nei`、`.neimp`、`.undressdat`、`.undresspdat`、JSON、glTF、未知后缀和无后缀文件同样支持。
 
-一个对象的 PPtr 如果指向同一目录中的另一个独立对象，Unity 不会自动把它解析成另一个源文件的引用。
+Unity 没有任意扩展名的 `ScriptedImporter`。为让这些原文件进入 AssetBundle，菜单会在同级 `MSKCESText` 目录生成很小的 `.kceslink` 入口。入口只保存源文件位置，导入时重新读取源文件并把完整原文件名设为 `TextAsset.name`。源文件变化会触发入口重新导入，删除入口不会删除源文件。
 
-因此单独导入的 Sprite 可能没有 Texture2D，Material 可能显示 `Hidden/InternalErrorShader`。这不会修改源文件，也不会影响 MeidoSerialization 的目录回包流程。
+构建时只把 `MSKCESText/*.kceslink` 加入 `assetNames`，并使用原文件名作为 `addressableNames`。以下示例生成 Unity AssetBundle，不生成 KCES 的 `.ct` 目录文件。
+
+~~~csharp
+var paths = MSKCESSupport.Editor.MskcesTextAssets.Prepare(new[] { "Assets/Parts" });
+var build = new AssetBundleBuild
+{
+    assetBundleName = "parts.aba",
+    assetNames = paths,
+    addressableNames = System.Array.ConvertAll(paths, p =>
+        System.IO.Path.GetFileNameWithoutExtension(p))
+};
+BuildPipeline.BuildAssetBundles(outputPath, new[] { build },
+    BuildAssetBundleOptions.None, BuildTarget.StandaloneWindows64);
+~~~
+
+### 对象引用
+
+将同一次 `unpackAba` 解包的各类型目录放在 `Assets` 下的同一根目录中，同时导入引用目标。例如，保留 `Sprite/icon.tex.mskces`、`SpriteAtlas/pack.partsatlas.mskces` 和对应的 `Texture2D/*.texture2d.mskces`。游戏扩展名文件可使用上面的菜单生成导入副本。
+
+Unity 分配 GUID 和本地文件 ID 后，插件按解包目录建立规范路径索引，重新导入引用对象。插件只在临时 SerializedFile 中转换 PPtr，对图集精灵还会按渲染数据键查找对应的贴图和渲染参数。索引缓存在 `Library/MskcesImporter`。
+
+请保留原文件名，不同包使用不同根目录。重命名目标会改变规范 PathID。插件按 MeidoSerialization 的约定处理内置资源 FileID 1 和 2。缺失、有歧义、不支持的目标和其他外部引用会留空。补入目标文件后，插件会更新索引。
 
 ### AudioClip 试听和 AssetBundle
 

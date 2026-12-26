@@ -11,7 +11,7 @@ namespace MSKCESSupport.Editor
     /// 将 MSKCESO1 文件转换为 Unity 编辑器可以加载的 SerializedFile，再把其中的对象交给 AssetDatabase
     /// Converts an MSKCESO1 file into a Unity-loadable SerializedFile and passes its objects to the AssetDatabase
     /// </summary>
-    [ScriptedImporter(3, "mskces")]
+    [ScriptedImporter(6, "mskces")]
     public sealed class MskcesImporter : ScriptedImporter
     {
         /// <summary>
@@ -20,6 +20,14 @@ namespace MSKCESSupport.Editor
         /// </summary>
         public override void OnImportAsset(AssetImportContext context)
         {
+            context.DependsOnSourceAsset(context.assetPath);
+            // A literal .mskces file under TextAsset is game data, not an MSKCESO1 object.
+            if (MskcesTextAssets.InTextFolder(context.assetPath))
+            {
+                MskcesTextAssets.Import(context, context.assetPath);
+                return;
+            }
+
             byte[] sourceBytes = File.ReadAllBytes(context.assetPath);
             MskcesDocument document;
             try
@@ -36,14 +44,7 @@ namespace MSKCESSupport.Editor
             {
                 if (document.CanLoad)
                 {
-                    // 音频资源路径随源文件或父目录移动而改变
-                    // Reimport when a move changes the path stored in the audio resource
-                    if (document.ClassId == 83)
-                    {
-                        context.DependsOnSourceAsset(context.assetPath);
-                    }
-
-                    mainObject = document.Load(context.assetPath);
+                    mainObject = document.Load(context);
                 }
             }
             catch (Exception exception)
@@ -119,6 +120,7 @@ namespace MSKCESSupport.Editor
         private static bool IsMskcesFile(string assetPath)
         {
             if (string.IsNullOrEmpty(assetPath) || AssetDatabase.IsValidFolder(assetPath) ||
+                MskcesTextAssets.InTextFolder(assetPath) ||
                 string.Equals(Path.GetExtension(assetPath), ".mskces", StringComparison.OrdinalIgnoreCase))
             {
                 return false;

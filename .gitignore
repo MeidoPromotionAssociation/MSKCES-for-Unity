@@ -20,3 +20,5 @@
 *.mdb
 *.opendb
 *.VC.db
+/.gocache
+/Tests~

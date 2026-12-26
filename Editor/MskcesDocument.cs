@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 using UnityEditorInternal;
+using UnityEditor.AssetImporters;
 using Object = UnityEngine.Object;
 
 namespace MSKCESSupport.Editor
@@ -130,17 +131,101 @@ namespace MSKCESSupport.Editor
         /// 写临时 SerializedFile 并加载单个 Unity 对象
         /// Writes a temporary SerializedFile and loads its single Unity object
         /// </summary>
-        internal Object Load(string assetPath)
+        internal Object Load(AssetImportContext context)
+        {
+            byte[] payload = BuildPayload(context.assetPath);
+            MskcesReferences references = null;
+            if (ClassId != 83)
+            {
+                try
+                {
+                    references = new MskcesReferences(bytes, NodeCount, payload);
+                    references.Bind(context);
+                }
+                catch (Exception exception) when (exception is InvalidDataException || exception is IOException ||
+                    exception is ArgumentException || exception is UnauthorizedAccessException)
+                {
+                    references = null;
+                    payload = BuildPayload(context.assetPath);
+                    context.LogImportWarning("Could not resolve MSKCES references. " + exception.Message);
+                }
+            }
+            return LoadPayload(payload, references);
+        }
+
+        // Unity 2022.3 TextAsset has a string-only public constructor. Serialize the
+        // script as a counted byte array to preserve NULs, invalid UTF-8 and BOMs.
+        internal static UnityEngine.TextAsset LoadTextAsset(string name, byte[] data)
+        {
+            byte[] label = Encoding.UTF8.GetBytes(name);
+            int script = checked((4 + label.Length + 3) & ~3);
+            var payload = new byte[checked((script + 4 + data.Length + 3) & ~3)];
+            BitConverter.GetBytes(label.Length).CopyTo(payload, 0);
+            label.CopyTo(payload, 4);
+            BitConverter.GetBytes(data.Length).CopyTo(payload, script);
+            data.CopyTo(payload, script + 4);
+            var asset = TextSchema.LoadPayload(payload, null) as UnityEngine.TextAsset;
+            if (asset && asset.GetData<byte>().Length != data.Length)
+            {
+                Object.DestroyImmediate(asset);
+                throw new InvalidDataException("Unexpected TextAsset byte length");
+            }
+            return asset;
+        }
+
+        private static readonly MskcesDocument TextSchema = CreateTextSchema();
+
+        // Unity 2022.3 common string offsets and flags from unity2022TextAssetTypeTree.
+        private static MskcesDocument CreateTextSchema()
+        {
+            using (var output = new MemoryStream())
+            using (var writer = new BinaryWriter(output))
+            {
+                writer.Write(Magic);
+                writer.Write(1);
+                writer.Write(49);
+                writer.Write(0);
+                writer.Write(9);
+                writer.Write(new byte[48]);
+                int index = 0;
+                void Node(byte depth, uint type, uint field, int size, int flags, byte array = 0)
+                {
+                    writer.Write((ushort)1);
+                    writer.Write(depth);
+                    writer.Write(array);
+                    writer.Write(0x80000000u | type);
+                    writer.Write(0x80000000u | field);
+                    writer.Write(size);
+                    writer.Write(index++);
+                    writer.Write(flags);
+                    writer.Write(0L);
+                }
+
+                void StringField(uint field, int flags)
+                {
+                    Node(1, 0x348, field, -1, flags | 0x8001); // string
+                    Node(2, 0x31, 0x31, -1, flags | 0x4001, 1); // Array
+                    Node(3, 0xde, 0x31b, 4, flags | 1); // int size
+                    Node(3, 0x51, 0x6a, 1, flags | 1); // char data
+                }
+
+                Node(0, 0x34f, 0x37, -1, 0x8000); // TextAsset Base
+                StringField(0x1ab, 0x80000); // m_Name
+                StringField(0x1ea, 0x4000000); // m_Script
+                return new MskcesDocument(output.ToArray());
+            }
+        }
+
+        private Object LoadPayload(byte[] payload, MskcesReferences references)
         {
             string directory = Path.Combine(Path.GetFullPath("Library"), "MskcesImporter");
             Directory.CreateDirectory(directory);
             string path = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".asset");
             try
             {
-                byte[] payload = BuildPayload(assetPath);
                 using (FileStream output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
-                    WriteSerializedFile(output, payload);
+                    WriteSerializedFile(output, payload, references);
                 }
 
                 Object[] loaded = InternalEditorUtility.LoadSerializedFileAndForget(path);
@@ -437,9 +522,9 @@ namespace MSKCESSupport.Editor
         /// 生成 Unity SerializedFile v22 的元数据和正文
         /// Generates Unity SerializedFile v22 metadata and object data
         /// </summary>
-        private void WriteSerializedFile(Stream output, byte[] payload)
+        private void WriteSerializedFile(Stream output, byte[] payload, MskcesReferences references)
         {
-            byte[] metadata = BuildMetadata(payload.Length);
+            byte[] metadata = BuildMetadata(payload.Length, references);
             long dataOffset = Align16(48 + metadata.Length);
             long fileSize = checked(dataOffset + payload.Length);
 
@@ -464,7 +549,7 @@ namespace MSKCESSupport.Editor
         /// 生成小端 SerializedFile 元数据
         /// Generates little-endian SerializedFile metadata
         /// </summary>
-        private byte[] BuildMetadata(int payloadSize)
+        private byte[] BuildMetadata(int payloadSize, MskcesReferences references)
         {
             using (MemoryStream stream = new MemoryStream())
             using (BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true))
@@ -498,7 +583,8 @@ namespace MSKCESSupport.Editor
                 writer.Write(payloadSize);
                 writer.Write(0);
                 writer.Write(0);
-                writer.Write(0);
+                if (references == null) writer.Write(0);
+                else references.WriteExternals(writer);
                 writer.Write(0u);
                 writer.Write((byte)0);
                 writer.Flush();
@@ -584,6 +670,7 @@ namespace MSKCESSupport.Editor
                 case 28: return "Texture2D";
                 case 43: return "Mesh";
                 case 48: return "Shader";
+                case 49: return "TextAsset";
                 case 74: return "AnimationClip";
                 case 83: return "AudioClip";
                 case 89: return "Cubemap";
